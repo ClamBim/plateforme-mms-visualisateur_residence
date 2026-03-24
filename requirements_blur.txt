@@ -1,0 +1,19 @@
+# ============================================================
+# Dépendances — Serveur MMS (floutage IA + navigation spatiale)
+# Installation : pip install -r requirements_blur.txt
+# ============================================================
+
+# ── Serveur web ──────────────────────────────────────────────
+flask>=3.0.0
+flask-cors>=4.0.0
+
+# ── Floutage IA (YOLO + traitement image) ───────────────────
+ultralytics>=8.3.0       # modèle YOLO11n-seg.pt (inclut PyTorch)
+opencv-python>=4.9.0
+Pillow>=10.3.0
+numpy>=1.26.0
+
+# ── Navigation spatiale (nav_generator.py) ──────────────────
+scipy>=1.13.0            # KDTree → recherche de voisins O(n log n)
+shapely>=2.0.0           # STRtree → intersection obstacles DXF O(log m)
+ezdxf>=1.3.0             # lecture des fichiers DXF (plans de bâtiment)

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plateforme Visualisation 360° - Upload</title>
+    
+    <!-- Leaflet -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Pannellum -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css"/>
+    
+    <!-- MapLibre GL JS (Open Source - GRATUIT sans clé API) -->
+    <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+    <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+    
+    <!-- CesiumJS (Globe 3D - GRATUIT) -->
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Cesium.js"></script>
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="chatbot.css">
+</head>
+<body>
+    <!-- Écran de chargement initial -->
+    <div id="upload-screen" class="upload-screen">
+        <div class="upload-container">
+            <div class="header-upload">
+                <div class="logos-upload">
+                    <img src="logo_clambim.png" alt="CLAM BIM" class="logo-upload-img">
+                </div>
+                <h1> Plateforme de Visualisation MMS</h1>
+                <p>Chargez vos données pour commencer</p>
+            </div>
+            
+            <!-- Indicateur serveur DVV -->
+            <div id="dvv-server-banner" style="
+                display:none;
+                margin-bottom:16px;
+                padding:8px 14px;
+                border-radius:8px;
+                font-size:13px;
+                background:#eafbea;
+                border:1px solid #b2dfb2;
+                color:#2e7d32;
+            ">
+                🟢 <strong>Serveur DVV connecté</strong> — génération automatique disponible
+            </div>
+
+            <div class="upload-sections">
+                <!-- Upload CSV / JSON -->
+                <div class="upload-section">
+                    <div class="upload-icon"></div>
+                    <h3>1. Fichier de coordonnées</h3>
+                    <p>
+                        <strong>JSON DVV</strong> : champs <code>scenes[]</code>, <code>linkHotspots</code>, <code>floor</code>, <code>position.lat/lng/alt</code> (format DVV_multicsv.py)<br>
+                        <strong>JSON MMS</strong> : champs <code>panoramas[]</code>, <code>hotspots</code>, <code>lat</code>/<code>lng</code>, <code>z</code> (étage)<br>
+                        <strong>CSV unique</strong> : colonnes <code>file_name</code>;<code>X</code>;<code>Y</code>;<code>Z</code>;<code>yaw</code> — zone CC auto-détectée (CC42-CC50)<br>
+                        <strong>Excel</strong> : même structure que CSV
+                    </p>
+                    <label class="upload-btn">
+                        <input type="file" id="csv-upload" accept=".csv,.xlsx,.xls,.json" />
+                        <span>📄 Choisir fichier JSON / CSV / Excel</span>
+                    </label>
+                    <div id="csv-status" class="status"></div>
+                </div>
+
+                <!-- Upload Images -->
+                <div class="upload-section">
+                    <div class="upload-icon"></div>
+                    <h3>2. Images panoramiques</h3>
+                    <p>Sélectionnez tous vos panoramas (.jpg, .png). Les noms doivent correspondre aux identifiants dans le CSV / JSON.</p>
+                    <label class="upload-btn">
+                        <input type="file" id="images-upload" accept="image/*" multiple />
+                        <span>🖼️ Choisir images (200+)</span>
+                    </label>
+                    <div id="images-status" class="status"></div>
+                </div>
+
+                <!-- Upload Plans d'étages PointCab (PNG + TXT) -->
+                <div class="upload-section" id="floorplan-section">
+                    <div class="upload-icon"></div>
+                    <h3>3. Plans d'étages
+                        <span style="font-weight:normal;font-size:12px;color:#888"> — optionnel (multi-niveaux)</span>
+                    </h3>
+                    <p>
+                        Plans PointCab par étage pour l'<strong>attribution automatique des niveaux</strong> :<br>
+                        • Sélectionnez les fichiers <strong>.txt</strong> (coordonnées) — un par étage<br>
+                        • Les fichiers <strong>.png</strong> (image du plan) sont optionnels<br>
+                        Ordre : N0 en premier, puis N1, N2, …
+                    </p>
+                    <label class="upload-btn">
+                        <input type="file" id="floorplan-upload" accept=".png,.txt" multiple />
+                        <span>🗺️ Choisir plans (PNG + TXT PointCab)</span>
+                    </label>
+                    <div id="floorplan-status" class="status"></div>
+                </div>
+
+                <!-- Upload Nuage de points -->
+                <div class="upload-section">
+                    <div class="upload-icon"></div>
+                    <h3>4. Nuage de points <span style="font-weight:normal;font-size:12px;color:#888">(REQUIS pour mesures exactes)</span></h3>
+                    <p>Formats supportés : PLY, XYZ, PTS (coordonnées RGF93/CC43)</p>
+                    <label class="upload-btn">
+                        <input type="file" id="pointcloud-upload" accept=".ply,.las,.e57,.xyz,.pts" />
+                        <span>☁️ Choisir nuage de points</span>
+                    </label>
+                    <div id="pointcloud-status" class="status"></div>
+                </div>
+            </div>
+            
+            <button id="generate-btn" class="generate-btn" disabled>
+                ⚡ Générer la plateforme
+            </button>
+        </div>
+    </div>
+    
+    <!-- Interface principale (cachée au départ) -->
+    <div id="main-app" class="container" style="display: none;">
+        <aside class="sidebar">
+            <div class="header">
+                <h1> Visualisateur MMS</h1>
+                <p>Scanner Laser Mobile - Panoramas 360°</p>
+            </div>
+            
+            <div class="logos-container">
+                <img src="logo_clambim.png" alt="CLAM BIM" class="partner-logo">
+            </div>
+            
+            <!-- Barre de recherche panoramas -->
+            <div class="search-container">
+                <div class="search-input-wrapper">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" id="pano-search" placeholder="Rechercher un panorama..." autocomplete="off">
+                    <button id="clear-search" class="clear-search-btn" title="Effacer">×</button>
+                </div>
+                <div id="search-results" class="search-results"></div>
+            </div>
+            
+            <div class="minimap-container">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <h3 style="margin: 0;">📍 Carte des stations</h3>
+                    <button id="fullscreen-map-btn" class="fullscreen-btn" title="Plein écran">⛶</button>
+                </div>
+                <div id="minimap"></div>
+            </div>
+            
+            <div class="stations-list">
+                <h3> Liste des stations</h3>
+                <div id="stations-container"></div>
+            </div>
+            
+            <button id="reload-btn" class="reload-btn">🔄 Charger nouvelles données</button>
+        </aside>
+        
+        <main class="main-viewer">
+            <!-- Panorama 360° -->
+            <div id="panorama" class="panorama-view"></div>
+            
+            <!-- Nuage de points -->
+            <div id="pointcloud-viewer" class="pointcloud-view" style="display: none;">
+                <canvas id="pointcloud-canvas"></canvas>
+            </div>
+            
+            <!-- Carte 3D (MapLibre - Gratuit) -->
+            <div id="map3d-viewer" class="map3d-view" style="display: none;">
+                <div id="map3d-container"></div>
+                
+                <!-- Contrôles Carte 3D -->
+                <div class="map3d-controls">
+                    <h4>🗺️ Carte 3D</h4>
+                    <div class="map3d-buttons">
+                        <button id="btn-toggle-3d-view" class="map3d-btn" onclick="toggleMap3DView()">
+                            🏔️ Vue 3D
+                        </button>
+                        <button id="btn-fly-to-3d" class="map3d-btn" onclick="flyToCurrentPanorama3D()">
+                            📍 Centrer
+                        </button>
+                        <button id="btn-fit-all-3d" class="map3d-btn" onclick="fitMap3DToBounds()">
+                            🔍 Tout voir
+                        </button>
+                        <button id="btn-rotate-3d" class="map3d-btn" onclick="rotateMap3D()">
+                            🔄 Rotation
+                        </button>
+                    </div>
+                    
+                    <!-- Sélecteur de style -->
+                    <div class="map3d-style-selector">
+                        <label>Style de carte :</label>
+                        <select id="map3d-style-select" onchange="changeMap3DStyle(this.value)">
+                            <option value="satellite">🛰️ Satellite</option>
+                            <option value="google-hybrid">🛰️ Google Hybrid</option>
+                            <option value="ign-ortho">🇫🇷 IGN Ortho</option>
+                            <option value="ign-plan">🇫🇷 IGN Plan</option>
+                            <option value="osm">🗺️ OpenStreetMap</option>
+                            <option value="terrain">⛰️ Terrain</option>
+                            <option value="light">☀️ Clair</option>
+                            <option value="dark">🌙 Sombre</option>
+                        </select>
+                    </div>
+                    
+                    <div class="map3d-info">
+                        <small>💡 Carte 3D gratuite - Aucune clé requise</small>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Globe 3D Cesium avec Google Photorealistic 3D Tiles -->
+            <div id="cesium-viewer" class="cesium-view" style="display: none;">
+                <div id="cesium-container"></div>
+                
+                <!-- Contrôles Cesium -->
+                <div class="cesium-controls">
+                    <h4>🌍 Globe 3D Photoréaliste</h4>
+                    
+                    <!-- Indicateur de statut -->
+                    <div id="cesium-status-indicator" class="cesium-status">
+                        <span class="status-loading">⏳ Chargement...</span>
+                    </div>
+                    
+                    <div class="cesium-buttons">
+                        <button id="btn-cesium-google3d" class="cesium-btn active" onclick="toggleGoogle3DTiles()">
+                            🏙️ 3D: ON
+                        </button>
+                        <button id="btn-cesium-terrain" class="cesium-btn active" onclick="toggleCesiumTerrain()">
+                            ⛰️ Terrain
+                        </button>
+                        <button id="btn-cesium-fly" class="cesium-btn" onclick="flyToCesiumPanorama()">
+                            📍 Centrer
+                        </button>
+                        <button id="btn-cesium-fit" class="cesium-btn" onclick="fitCesiumToAllData()">
+                            🔍 Tout voir
+                        </button>
+                    </div>
+                    
+                    <!-- Mode de vue -->
+                    <div class="cesium-view-mode">
+                        <label>Mode de vue :</label>
+                        <select onchange="setCesiumView(this.value)">
+                            <option value="3d">🌍 Globe 3D</option>
+                            <option value="columbus">🗺️ Columbus</option>
+                            <option value="2d">📋 2D</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Token optionnel -->
+                    <div class="cesium-token-section">
+                        <details>
+                            <summary>🔑 Token Cesium Ion personnalisé</summary>
+                            <div class="cesium-token-input">
+                                <input type="text" id="cesium-token-input" placeholder="Votre token...">
+                                <button onclick="setCesiumToken(document.getElementById('cesium-token-input').value)">OK</button>
+                            </div>
+                            <small>Obtenez un token gratuit sur <a href="https://cesium.com/ion/tokens" target="_blank">cesium.com</a></small>
+                        </details>
+                    </div>
+                    
+                    <div class="cesium-info">
+                        <small>🏙️ Google Photorealistic 3D Tiles</small>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Toggle entre Panorama, Nuage, Carte 3D et Globe Cesium -->
+            <div class="view-toggle">
+                <button id="view-panorama" class="toggle-btn active">🌐 Panorama</button>
+                <button id="view-pointcloud" class="toggle-btn">☁️ Nuage</button>
+                <button id="view-mapbox3d" class="toggle-btn">🗺️ Carte 3D</button>
+                <button id="view-cesium" class="toggle-btn">🌍 Globe 3D</button>
+            </div>
+            
+            <!-- Panneau de contrôles panorama -->
+            <div class="panorama-controls">
+                <h4>🎮 Contrôles</h4>
+                <div class="panorama-info"></div>
+                <button class="control-button" onclick="previousPanorama()">⬅️ Précédent</button>
+                <button class="control-button" onclick="nextPanorama()">➡️ Suivant</button>
+                <button class="control-button" onclick="viewer && viewer.setAutoRotate(!viewer.isAutoRotate())">
+                    🔄 Auto-rotation
+                </button>
+            </div>
+            
+            <!-- Panneau d'outils de mesure -->
+            <div class="measure-panel">
+                <div class="measure-header">
+                    <h4>📐 Outils de mesure</h4>
+                    <button class="measure-collapse" onclick="toggleMeasurePanel()">−</button>
+                </div>
+                
+                <div class="measure-content">
+                    <!-- Indicateur nuage de points -->
+                    <div id="pointcloud-indicator" class="pointcloud-indicator not-loaded">
+                        <span class="indicator-icon">☁️</span>
+                        <span class="indicator-text">Nuage non chargé</span>
+                    </div>
+                    
+                    <!-- Boutons d'outils -->
+                    <div class="measure-tools">
+                        <button id="btn-coordinates" class="measure-btn" title="Obtenir les coordonnées d'un point">
+                            📍 Coordonnées
+                        </button>
+                        <button id="btn-distance" class="measure-btn" title="Mesurer la distance entre 2 points">
+                            📏 Distance
+                        </button>
+                        <button id="btn-clear" class="measure-btn clear-btn" title="Effacer toutes les mesures">
+                            🗑️ Effacer
+                        </button>
+                    </div>
+                    
+                    <!-- Type de distance -->
+                    <div id="distance-type" class="distance-type" style="display: none;">
+                        <label>
+                            <input type="radio" name="dist-type" value="ortho" checked>
+                            Distance horizontale
+                        </label>
+                        <label>
+                            <input type="radio" name="dist-type" value="incline">
+                            Distance inclinée (3D)
+                        </label>
+                    </div>
+                    
+                    <!-- Résultats des mesures -->
+                    <div id="measure-results" class="measure-results empty">
+                        <div style="color: #999; font-size: 12px;">Cliquez sur le panorama pour mesurer</div>
+                    </div>
+                    
+                    <!-- Liste des points -->
+                    <div class="points-section">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                            <h5 style="margin: 0; font-size: 12px; color: #666;">Points mesurés</h5>
+                            <button id="export-measures-btn" class="export-btn" title="Exporter les mesures en CSV">
+                                💾 Export CSV
+                            </button>
+                        </div>
+                        <div id="points-list" class="points-list">
+                            <div style="color: #999; font-size: 12px; padding: 8px;">Aucun point</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Informations système de coordonnées -->
+                    <div class="coord-info">
+                        <div style="font-size: 10px; color: #666; line-height: 1.4;">
+                            <strong>Système : RGF93-CC43</strong><br>
+                            Projection Lambert Conique Conforme<br>
+                            Zone 43 (France métropolitaine)
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Modale carte plein écran -->
+    <div id="map-modal" class="map-modal" style="display: none;">
+        <div class="map-modal-content">
+            <button id="close-map-modal" class="close-modal-btn">✕</button>
+            <div id="fullscreen-map"></div>
+        </div>
+    </div>
+    
+    
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.150.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.150.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="upload.js"></script>
+    <script src="data_ingestion.js"></script>
+    <script src="map3d.js"></script>
+    <script src="cesium3d.js"></script>
+    <script src="app.js"></script>
+    <script src="chatbot.js"></script>
+
+    <!-- Initialisation DataIngestion (Universal Data Loader DVV) -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+
+        // ── Initialiser le module DataIngestion si disponible ──────────────
+        if (window.DataIngestion) {
+            window.DataIngestion.init({
+                floorplanInputId  : 'floorplan-upload',
+            });
+
+            // Vérification de la disponibilité du serveur DVV au démarrage
+            window.DataIngestion.checkServer().then(function (ok) {
+                var banner = document.getElementById('dvv-server-banner');
+                if (banner) banner.style.display = ok ? 'block' : 'none';
+            });
+        }
+
+        // ── Activer la zone de dépôt sur l'écran d'upload ─────────────────
+        var uploadContainer = document.querySelector('.upload-container');
+        if (uploadContainer && window.DataIngestion) {
+            window.DataIngestion.enableDropZone(uploadContainer, {
+                onFiles: function (files) {
+                    // Auto-distribuer les fichiers déposés vers les bons inputs
+                    window.DataIngestion.autoDistribute(files);
+                }
+            });
+        }
+
+    });
+    </script>
+</body>
+
+</html>

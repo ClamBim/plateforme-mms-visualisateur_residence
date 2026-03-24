@@ -1,0 +1,477 @@
+/* ============================================================
+   chatbot.css — Widget assistant MMS
+   Design : glass-morphism sombre, cohérent avec la charte MMS
+   ============================================================ */
+
+/* ── Variables locales (héritent de la charte globale) ────── */
+:root {
+  --cb-brand-from   : #4898b8;
+  --cb-brand-to     : #080142;
+  --cb-accent       : #2196F3;
+  --cb-accent-hover : #1976D2;
+  --cb-surface      : rgba(8, 1, 66, 0.92);
+  --cb-surface-msg  : rgba(255, 255, 255, 0.07);
+  --cb-border       : rgba(72, 152, 184, 0.25);
+  --cb-radius       : 18px;
+  --cb-radius-sm    : 10px;
+  --cb-shadow       : 0 20px 60px rgba(0, 0, 0, 0.6),
+                      0 0 0 1px rgba(72, 152, 184, 0.15);
+  --cb-font         : 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  --cb-z            : 9500;
+}
+
+/* ── Bouton flottant ───────────────────────────────────────── */
+#cb-toggle {
+  position      : fixed;
+  bottom        : 28px;
+  right         : 28px;
+  z-index       : var(--cb-z);
+  width         : 56px;
+  height        : 56px;
+  border-radius : 50%;
+  border        : none;
+  cursor        : pointer;
+  background    : linear-gradient(135deg, var(--cb-brand-from), var(--cb-brand-to));
+  box-shadow    : 0 4px 20px rgba(72, 152, 184, 0.5),
+                  0 0 0 3px rgba(72, 152, 184, 0.15);
+  display       : flex;
+  align-items   : center;
+  justify-content: center;
+  transition    : transform 0.25s cubic-bezier(.34,1.56,.64,1),
+                  box-shadow 0.25s ease;
+  outline       : none;
+  overflow      : hidden;
+}
+
+#cb-toggle:hover {
+  transform  : scale(1.1);
+  box-shadow : 0 6px 28px rgba(72, 152, 184, 0.7),
+               0 0 0 4px rgba(72, 152, 184, 0.2);
+}
+
+#cb-toggle:active { transform: scale(0.97); }
+
+/* Icônes animées du bouton */
+#cb-toggle .cb-icon-chat,
+#cb-toggle .cb-icon-close {
+  position  : absolute;
+  font-size : 24px;
+  transition: opacity 0.2s ease, transform 0.3s cubic-bezier(.34,1.56,.64,1);
+}
+#cb-toggle .cb-icon-close {
+  opacity   : 0;
+  transform : rotate(-90deg) scale(0.6);
+}
+#cb-toggle.is-open .cb-icon-chat {
+  opacity   : 0;
+  transform : rotate(90deg) scale(0.6);
+}
+#cb-toggle.is-open .cb-icon-close {
+  opacity   : 1;
+  transform : rotate(0deg) scale(1);
+}
+
+/* Badge non-lu */
+#cb-badge {
+  position      : absolute;
+  top           : 4px;
+  right         : 4px;
+  background    : #ff5252;
+  color         : #fff;
+  font-size     : 9px;
+  font-weight   : 700;
+  min-width     : 16px;
+  height        : 16px;
+  border-radius : 8px;
+  padding       : 0 4px;
+  display       : flex;
+  align-items   : center;
+  justify-content: center;
+  border        : 2px solid #080142;
+  opacity       : 0;
+  transform     : scale(0);
+  transition    : opacity 0.2s, transform 0.3s cubic-bezier(.34,1.56,.64,1);
+}
+#cb-badge.visible {
+  opacity   : 1;
+  transform : scale(1);
+}
+
+/* ── Panneau principal ─────────────────────────────────────── */
+#cb-panel {
+  position      : fixed;
+  bottom        : 96px;
+  right         : 28px;
+  z-index       : var(--cb-z);
+  width         : 380px;
+  max-height    : 560px;
+  display       : flex;
+  flex-direction: column;
+  border-radius : var(--cb-radius);
+  background    : var(--cb-surface);
+  border        : 1px solid var(--cb-border);
+  box-shadow    : var(--cb-shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  overflow      : hidden;
+  font-family   : var(--cb-font);
+  color         : #e8eaf6;
+
+  /* Animation ouverture */
+  opacity       : 0;
+  transform     : translateY(16px) scale(0.97);
+  pointer-events: none;
+  transition    : opacity 0.28s cubic-bezier(.4,0,.2,1),
+                  transform 0.28s cubic-bezier(.34,1.56,.64,1);
+  transform-origin: bottom right;
+}
+
+#cb-panel.is-open {
+  opacity       : 1;
+  transform     : translateY(0) scale(1);
+  pointer-events: all;
+}
+
+/* ── En-tête ───────────────────────────────────────────────── */
+#cb-header {
+  background    : linear-gradient(135deg, var(--cb-brand-from) 0%, var(--cb-brand-to) 100%);
+  padding       : 14px 16px 12px;
+  display       : flex;
+  align-items   : center;
+  gap           : 12px;
+  flex-shrink   : 0;
+  position      : relative;
+}
+
+.cb-avatar {
+  width         : 38px;
+  height        : 38px;
+  border-radius : 50%;
+  background    : rgba(255,255,255,0.15);
+  display       : flex;
+  align-items   : center;
+  justify-content: center;
+  font-size     : 20px;
+  border        : 2px solid rgba(255,255,255,0.25);
+  flex-shrink   : 0;
+}
+
+.cb-header-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cb-header-name {
+  font-size  : 14px;
+  font-weight: 700;
+  color      : #fff;
+  white-space: nowrap;
+  overflow   : hidden;
+  text-overflow: ellipsis;
+}
+
+.cb-header-status {
+  font-size  : 11px;
+  color      : rgba(255,255,255,0.7);
+  display    : flex;
+  align-items: center;
+  gap        : 4px;
+  margin-top : 1px;
+}
+
+.cb-status-dot {
+  width        : 7px;
+  height       : 7px;
+  border-radius: 50%;
+  background   : #4CAF50;
+  box-shadow   : 0 0 6px #4CAF50;
+  animation    : cb-pulse 2s ease-in-out infinite;
+}
+
+@keyframes cb-pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px #4CAF50; }
+  50%       { opacity: 0.6; box-shadow: 0 0 12px #4CAF50; }
+}
+
+.cb-header-actions {
+  display   : flex;
+  gap       : 4px;
+}
+
+.cb-hbtn {
+  width        : 28px;
+  height       : 28px;
+  border-radius: 6px;
+  background   : rgba(255,255,255,0.1);
+  border       : none;
+  color        : rgba(255,255,255,0.8);
+  font-size    : 14px;
+  cursor       : pointer;
+  display      : flex;
+  align-items  : center;
+  justify-content: center;
+  transition   : background 0.15s, color 0.15s;
+}
+.cb-hbtn:hover {
+  background: rgba(255,255,255,0.2);
+  color     : #fff;
+}
+
+/* ── Chips de démarrage rapide ─────────────────────────────── */
+#cb-quick {
+  padding    : 10px 12px 0;
+  display    : flex;
+  flex-wrap  : wrap;
+  gap        : 6px;
+  flex-shrink: 0;
+}
+
+.cb-chip {
+  background   : rgba(72, 152, 184, 0.15);
+  border       : 1px solid rgba(72, 152, 184, 0.35);
+  border-radius: 20px;
+  color        : #b0d8ef;
+  font-size    : 11px;
+  padding      : 4px 10px;
+  cursor       : pointer;
+  transition   : background 0.15s, border-color 0.15s, transform 0.15s;
+  white-space  : nowrap;
+  font-family  : var(--cb-font);
+}
+.cb-chip:hover {
+  background   : rgba(72, 152, 184, 0.28);
+  border-color : rgba(72, 152, 184, 0.6);
+  transform    : translateY(-1px);
+  color        : #d6eeff;
+}
+.cb-chip:active { transform: translateY(0); }
+
+/* ── Zone des messages ─────────────────────────────────────── */
+#cb-messages {
+  flex      : 1;
+  overflow-y: auto;
+  padding   : 12px;
+  display   : flex;
+  flex-direction: column;
+  gap       : 10px;
+  min-height: 0;
+  scroll-behavior: smooth;
+}
+
+/* Scrollbar slim */
+#cb-messages::-webkit-scrollbar { width: 4px; }
+#cb-messages::-webkit-scrollbar-track { background: transparent; }
+#cb-messages::-webkit-scrollbar-thumb {
+  background   : rgba(72,152,184,0.4);
+  border-radius: 4px;
+}
+
+/* Message générique */
+.cb-msg {
+  display       : flex;
+  align-items   : flex-end;
+  gap           : 8px;
+  animation     : cb-fadeup 0.22s ease;
+  max-width     : 100%;
+}
+
+@keyframes cb-fadeup {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Message bot */
+.cb-msg.bot { flex-direction: row; }
+
+.cb-msg-avatar {
+  width        : 28px;
+  height       : 28px;
+  border-radius: 50%;
+  background   : linear-gradient(135deg, #4898b8, #080142);
+  display      : flex;
+  align-items  : center;
+  justify-content: center;
+  font-size    : 14px;
+  flex-shrink  : 0;
+  border       : 1px solid rgba(72,152,184,0.4);
+}
+
+.cb-bubble {
+  max-width    : 78%;
+  padding      : 9px 13px;
+  border-radius: 14px;
+  font-size    : 13px;
+  line-height  : 1.5;
+  word-break   : break-word;
+}
+
+/* Bulle bot */
+.cb-msg.bot .cb-bubble {
+  background   : var(--cb-surface-msg);
+  border       : 1px solid rgba(72,152,184,0.2);
+  border-bottom-left-radius: 4px;
+  color        : #cfd8e8;
+}
+
+/* Bulle utilisateur */
+.cb-msg.user {
+  flex-direction: row-reverse;
+}
+.cb-msg.user .cb-bubble {
+  background   : linear-gradient(135deg, rgba(33,150,243,0.85), rgba(25,118,210,0.85));
+  border       : 1px solid rgba(33,150,243,0.3);
+  border-bottom-right-radius: 4px;
+  color        : #fff;
+}
+
+/* Formatage texte des bulles bot */
+.cb-bubble strong { color: #90caf9; font-weight: 600; }
+.cb-bubble em     { color: #b0d8ef; font-style: italic; }
+.cb-bubble code {
+  background   : rgba(0,0,0,0.3);
+  padding      : 1px 5px;
+  border-radius: 4px;
+  font-family  : 'Consolas', monospace;
+  font-size    : 11px;
+  color        : #80cbc4;
+}
+.cb-bubble ul {
+  margin      : 4px 0 0 0;
+  padding-left: 16px;
+}
+.cb-bubble ul li { margin: 2px 0; }
+
+/* Timestamp */
+.cb-time {
+  font-size: 9px;
+  color    : rgba(255,255,255,0.25);
+  margin-top: 3px;
+  text-align: right;
+}
+.cb-msg.bot .cb-time { text-align: left; }
+
+/* ── Indicateur de frappe ──────────────────────────────────── */
+#cb-typing {
+  display       : none;
+  flex-direction: row;
+  align-items   : flex-end;
+  gap           : 8px;
+  animation     : cb-fadeup 0.22s ease;
+  padding       : 0 0 4px;
+}
+#cb-typing.visible { display: flex; }
+
+.cb-typing-bubble {
+  background   : var(--cb-surface-msg);
+  border       : 1px solid rgba(72,152,184,0.2);
+  border-radius: 14px;
+  border-bottom-left-radius: 4px;
+  padding      : 10px 14px;
+  display      : flex;
+  align-items  : center;
+  gap          : 4px;
+}
+
+.cb-dot {
+  width        : 6px;
+  height       : 6px;
+  border-radius: 50%;
+  background   : rgba(72,152,184,0.7);
+  animation    : cb-bounce 1.2s ease-in-out infinite;
+}
+.cb-dot:nth-child(2) { animation-delay: 0.2s; }
+.cb-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes cb-bounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
+  40%           { transform: translateY(-5px); opacity: 1; }
+}
+
+/* ── Zone de saisie ────────────────────────────────────────── */
+#cb-footer {
+  padding   : 10px 12px 12px;
+  flex-shrink: 0;
+  border-top: 1px solid rgba(72,152,184,0.12);
+}
+
+#cb-form {
+  display       : flex;
+  align-items   : center;
+  gap           : 8px;
+  background    : rgba(255,255,255,0.06);
+  border        : 1px solid rgba(72,152,184,0.2);
+  border-radius : var(--cb-radius-sm);
+  padding       : 6px 10px;
+  transition    : border-color 0.2s, background 0.2s;
+}
+#cb-form:focus-within {
+  border-color: rgba(72,152,184,0.6);
+  background  : rgba(255,255,255,0.09);
+}
+
+#cb-input {
+  flex       : 1;
+  background : transparent;
+  border     : none;
+  outline    : none;
+  color      : #e8eaf6;
+  font-size  : 13px;
+  font-family: var(--cb-font);
+  resize     : none;
+  line-height: 1.4;
+  max-height : 80px;
+  min-height : 20px;
+  overflow-y : auto;
+}
+#cb-input::placeholder {
+  color: rgba(200,220,240,0.35);
+}
+
+#cb-send {
+  width        : 32px;
+  height       : 32px;
+  border-radius: 8px;
+  background   : linear-gradient(135deg, var(--cb-brand-from), var(--cb-brand-to));
+  border       : none;
+  color        : #fff;
+  font-size    : 14px;
+  cursor       : pointer;
+  display      : flex;
+  align-items  : center;
+  justify-content: center;
+  transition   : transform 0.15s, opacity 0.15s, box-shadow 0.15s;
+  flex-shrink  : 0;
+  opacity      : 0.5;
+}
+#cb-send.ready {
+  opacity   : 1;
+  box-shadow: 0 2px 10px rgba(72,152,184,0.4);
+}
+#cb-send.ready:hover {
+  transform : scale(1.08);
+  box-shadow: 0 4px 14px rgba(72,152,184,0.6);
+}
+#cb-send.ready:active { transform: scale(0.95); }
+
+/* Mentions du bas */
+#cb-credit {
+  text-align : center;
+  font-size  : 10px;
+  color      : rgba(255,255,255,0.2);
+  margin-top : 6px;
+  letter-spacing: 0.3px;
+}
+
+/* ── Responsive ────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  #cb-panel {
+    width     : calc(100vw - 24px);
+    right     : 12px;
+    bottom    : 84px;
+    max-height: 70vh;
+  }
+  #cb-toggle {
+    right : 16px;
+    bottom: 16px;
+  }
+}
